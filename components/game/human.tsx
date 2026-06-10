@@ -91,35 +91,39 @@ export function Human({ appearance: a, motionRef, phaseOffset = 0 }: HumanProps)
     const delta = Math.min(rawDelta, 0.05)
     const speed = Math.abs(motionRef.speed)
     const walking = speed > 0.2
-    // advance walk phase proportional to speed
-    phase.current += delta * (walking ? 4 + speed * 1.1 : 0)
+    // 0 → walk, 1 → full run (blend kicks in above ~4.5 m/s)
+    const run = THREE.MathUtils.clamp((speed - 4.5) / 6, 0, 1)
+    // advance gait phase proportional to speed
+    phase.current += delta * (walking ? 4 + speed * 1.3 : 0)
     const t = phase.current
-    const amp = walking ? THREE.MathUtils.clamp(speed / 5, 0.45, 1) : 0
+    const amp = walking ? THREE.MathUtils.clamp(speed / 5, 0.45, 1 + run * 0.35) : 0
 
-    const swing = Math.sin(t) * 0.65 * amp
-    const counterSwing = Math.sin(t + Math.PI) * 0.65 * amp
+    const swing = Math.sin(t) * (0.65 + run * 0.35) * amp
+    const counterSwing = Math.sin(t + Math.PI) * (0.65 + run * 0.35) * amp
 
     if (legL.current) legL.current.rotation.x = swing
     if (legR.current) legR.current.rotation.x = counterSwing
-    // knees bend only on the back-swing
-    if (calfL.current) calfL.current.rotation.x = Math.max(0, -Math.sin(t)) * 0.9 * amp
-    if (calfR.current) calfR.current.rotation.x = Math.max(0, Math.sin(t)) * 0.9 * amp
+    // knees bend only on the back-swing — much higher kick when running
+    if (calfL.current) calfL.current.rotation.x = Math.max(0, -Math.sin(t)) * (0.9 + run * 0.8) * amp
+    if (calfR.current) calfR.current.rotation.x = Math.max(0, Math.sin(t)) * (0.9 + run * 0.8) * amp
 
-    if (armL.current) armL.current.rotation.x = counterSwing * 0.8
-    if (armR.current) armR.current.rotation.x = swing * 0.8
-    if (forearmL.current) forearmL.current.rotation.x = -0.35 - Math.max(0, Math.sin(t)) * 0.4 * amp
-    if (forearmR.current) forearmR.current.rotation.x = -0.35 - Math.max(0, -Math.sin(t)) * 0.4 * amp
+    if (armL.current) armL.current.rotation.x = counterSwing * (0.8 + run * 0.3)
+    if (armR.current) armR.current.rotation.x = swing * (0.8 + run * 0.3)
+    // arms pump at ~90° when running instead of hanging
+    const elbowBase = -0.35 - run * 0.75
+    if (forearmL.current) forearmL.current.rotation.x = elbowBase - Math.max(0, Math.sin(t)) * 0.4 * amp
+    if (forearmR.current) forearmR.current.rotation.x = elbowBase - Math.max(0, -Math.sin(t)) * 0.4 * amp
 
-    // body bob + slight forward lean while moving, idle sway otherwise
+    // body bob + forward lean — both grow with run intensity
     if (root.current) {
-      root.current.position.y = walking ? Math.abs(Math.sin(t * 2)) * 0.05 * amp : 0
+      root.current.position.y = walking ? Math.abs(Math.sin(t * 2)) * (0.05 + run * 0.07) * amp : 0
     }
     if (torso.current) {
-      torso.current.rotation.x = walking ? 0.08 * amp : 0
-      torso.current.rotation.y = walking ? Math.sin(t) * 0.06 * amp : Math.sin(t * 0.001) * 0
+      torso.current.rotation.x = walking ? (0.08 + run * 0.22) * amp : 0
+      torso.current.rotation.y = walking ? Math.sin(t) * (0.06 + run * 0.04) * amp : 0
     }
     if (head.current) {
-      head.current.rotation.x = walking ? -0.06 * amp : 0
+      head.current.rotation.x = walking ? -(0.06 + run * 0.12) * amp : 0
     }
   })
 

@@ -163,7 +163,10 @@ export function Hud() {
       {/* bottom left: controls */}
       <div className="absolute bottom-6 left-4 hidden rounded-lg bg-black/60 px-4 py-3 text-xs leading-relaxed text-white/80 shadow-lg md:block">
         <p>
-          <span className="font-bold text-white">WASD / Arrows</span> — drive & walk
+          <span className="font-bold text-white">WASD / Arrows</span> — drive & run
+        </p>
+        <p>
+          <span className="font-bold text-white">Shift</span> — sprint on foot
         </p>
         <p>
           <span className="font-bold text-white">F</span> — enter / exit car

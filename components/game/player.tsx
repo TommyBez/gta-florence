@@ -32,8 +32,8 @@ const CAR_MAX_SPEED = 38
 const CAR_ACCEL = 22
 const CAR_BRAKE = 50
 const CAR_FRICTION = 10
-const WALK_SPEED = 7
-const RUN_SPEED = 13
+const WALK_SPEED = 9 // default pace is a run
+const RUN_SPEED = 15 // hold Shift to sprint
 
 export function Player() {
   const keys = useKeys()
