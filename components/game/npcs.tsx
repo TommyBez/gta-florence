@@ -135,14 +135,7 @@ export function Pedestrians() {
     <group>
       {peds.map((p, i) => (
         <group key={i} ref={(el) => { groupRefs.current[i] = el }} position={[p.x, 0, p.z]}>
-          <mesh position={[0, 0.85, 0]} castShadow>
-            <capsuleGeometry args={[0.35, 0.9, 4, 8]} />
-            <meshStandardMaterial color={PED_COLORS[i % PED_COLORS.length]} roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 1.8, 0]} castShadow>
-            <sphereGeometry args={[0.28, 10, 10]} />
-            <meshStandardMaterial color="#e0ac69" roughness={0.8} />
-          </mesh>
+          <Human appearance={p.appearance} motionRef={p.motion} phaseOffset={i * 1.7} />
         </group>
       ))}
     </group>

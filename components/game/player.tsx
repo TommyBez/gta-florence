@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { collidesWithWorld } from '@/lib/city-layout'
 import { gameRefs } from '@/lib/game-refs'
 import { useGameStore } from '@/lib/game-store'
+import { Human, randomAppearance, type MotionRef } from './human'
 
 function useKeys() {
   const keys = useRef<Record<string, boolean>>({})
@@ -40,6 +41,8 @@ export function Player() {
   const { camera } = useThree()
   const [inCar, setInCar] = useState(true)
   const setBusted = useGameStore((s) => s.setBusted)
+  const playerMotion = useRef<MotionRef>({ speed: 0 })
+  const playerLook = useRef(randomAppearance(42))
 
   // mutable physics state
   const state = useRef({
@@ -151,6 +154,7 @@ export function Player() {
     gameRefs.heading = ph
     gameRefs.speed = inCar ? st.speed : forward !== 0 ? WALK_SPEED : 0
     gameRefs.inCar = inCar
+    playerMotion.current.speed = inCar ? 0 : forward !== 0 ? WALK_SPEED : 0
 
     // chase camera
     const camDist = inCar ? 16 : 9
@@ -264,14 +268,7 @@ export function Player() {
 
       {/* On-foot character */}
       <group ref={footRef} visible={false}>
-        <mesh position={[0, 1, 0]} castShadow>
-          <capsuleGeometry args={[0.4, 1, 4, 8]} />
-          <meshStandardMaterial color="#3a5a8c" roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 2.05, 0]} castShadow>
-          <sphereGeometry args={[0.32, 12, 12]} />
-          <meshStandardMaterial color="#e0ac69" roughness={0.8} />
-        </mesh>
+        <Human appearance={playerLook.current} motionRef={playerMotion.current} />
       </group>
     </>
   )
