@@ -47,6 +47,37 @@ export function randomAppearance(seed: number): HumanAppearance {
   }
 }
 
+// ---- shared geometry + material caches (one allocation for the whole crowd) ----
+const GEO = {
+  thigh: new THREE.CapsuleGeometry(0.095, 0.3, 4, 8),
+  calf: new THREE.CapsuleGeometry(0.08, 0.26, 4, 8),
+  shoe: new THREE.BoxGeometry(0.16, 0.09, 0.3),
+  hips: new THREE.BoxGeometry(0.36, 0.18, 0.22),
+  chest: new THREE.CylinderGeometry(0.17, 0.21, 0.52, 10),
+  collar: new THREE.CylinderGeometry(0.12, 0.14, 0.1, 8),
+  shoulders: new THREE.BoxGeometry(0.46, 0.12, 0.2),
+  upperArm: new THREE.CapsuleGeometry(0.065, 0.2, 4, 8),
+  forearm: new THREE.CapsuleGeometry(0.055, 0.16, 4, 8),
+  hand: new THREE.SphereGeometry(0.06, 8, 8),
+  neck: new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8),
+  head: new THREE.SphereGeometry(0.15, 14, 14),
+  ear: new THREE.SphereGeometry(0.035, 6, 6),
+  nose: new THREE.ConeGeometry(0.025, 0.06, 6),
+  hair: new THREE.SphereGeometry(0.155, 12, 12),
+  ponytail: new THREE.CylinderGeometry(0.09, 0.11, 0.24, 8),
+}
+
+const materialCache = new Map<string, THREE.MeshStandardMaterial>()
+function mat(color: string, roughness: number): THREE.MeshStandardMaterial {
+  const key = `${color}-${roughness}`
+  let m = materialCache.get(key)
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness })
+    materialCache.set(key, m)
+  }
+  return m
+}
+
 interface HumanProps {
   appearance: HumanAppearance
   motionRef: MotionRef
@@ -77,12 +108,12 @@ export function Human({ appearance: a, motionRef, phaseOffset = 0 }: HumanProps)
 
   const limbMat = useMemo(
     () => ({
-      skin: new THREE.MeshStandardMaterial({ color: a.skin, roughness: 0.75 }),
-      top: new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.85 }),
-      shirt: new THREE.MeshStandardMaterial({ color: a.shirt, roughness: 0.85 }),
-      pants: new THREE.MeshStandardMaterial({ color: a.pants, roughness: 0.9 }),
-      shoes: new THREE.MeshStandardMaterial({ color: a.shoes, roughness: 0.6 }),
-      hair: new THREE.MeshStandardMaterial({ color: a.hair, roughness: 0.95 }),
+      skin: mat(a.skin, 0.75),
+      top: mat(topColor, 0.85),
+      shirt: mat(a.shirt, 0.85),
+      pants: mat(a.pants, 0.9),
+      shoes: mat(a.shoes, 0.6),
+      hair: mat(a.hair, 0.95),
     }),
     [a, topColor],
   )
@@ -136,43 +167,29 @@ export function Human({ appearance: a, motionRef, phaseOffset = 0 }: HumanProps)
       ].map(({ ref, calf, x }, i) => (
         <group key={i} ref={ref} position={[x, 0.92, 0]}>
           {/* thigh */}
-          <mesh position={[0, -0.24, 0]} castShadow material={limbMat.pants}>
-            <capsuleGeometry args={[0.095, 0.3, 4, 8]} />
-          </mesh>
+          <mesh position={[0, -0.24, 0]} geometry={GEO.thigh} material={limbMat.pants} />
           {/* calf pivots at knee */}
           <group ref={calf} position={[0, -0.48, 0]}>
-            <mesh position={[0, -0.2, 0]} castShadow material={limbMat.pants}>
-              <capsuleGeometry args={[0.08, 0.26, 4, 8]} />
-            </mesh>
+            <mesh position={[0, -0.2, 0]} geometry={GEO.calf} material={limbMat.pants} />
             {/* shoe */}
-            <mesh position={[0, -0.41, 0.06]} castShadow material={limbMat.shoes}>
-              <boxGeometry args={[0.16, 0.09, 0.3]} />
-            </mesh>
+            <mesh position={[0, -0.41, 0.06]} geometry={GEO.shoe} material={limbMat.shoes} />
           </group>
         </group>
       ))}
 
       {/* hips */}
-      <mesh position={[0, 0.95, 0]} castShadow material={limbMat.pants}>
-        <boxGeometry args={[0.36, 0.18, 0.22]} />
-      </mesh>
+      <mesh position={[0, 0.95, 0]} geometry={GEO.hips} material={limbMat.pants} />
 
       {/* torso group (pivot at hips) */}
       <group ref={torso} position={[0, 1.04, 0]}>
-        {/* chest — slightly tapered */}
-        <mesh position={[0, 0.26, 0]} castShadow material={limbMat.top}>
-          <cylinderGeometry args={[0.17, 0.21, 0.52, 10]} />
-        </mesh>
+        {/* chest — slightly tapered; the only shadow caster keeps the crowd cheap */}
+        <mesh position={[0, 0.26, 0]} castShadow geometry={GEO.chest} material={limbMat.top} />
         {/* shirt collar visible under jacket */}
         {a.hasJacket && (
-          <mesh position={[0, 0.47, 0.02]} material={limbMat.shirt}>
-            <cylinderGeometry args={[0.12, 0.14, 0.1, 8]} />
-          </mesh>
+          <mesh position={[0, 0.47, 0.02]} geometry={GEO.collar} material={limbMat.shirt} />
         )}
         {/* shoulders */}
-        <mesh position={[0, 0.46, 0]} castShadow material={limbMat.top}>
-          <boxGeometry args={[0.46, 0.12, 0.2]} />
-        </mesh>
+        <mesh position={[0, 0.46, 0]} geometry={GEO.shoulders} material={limbMat.top} />
 
         {/* arms (pivot at shoulder) */}
         {[
@@ -181,18 +198,12 @@ export function Human({ appearance: a, motionRef, phaseOffset = 0 }: HumanProps)
         ].map(({ ref, fore, x }, i) => (
           <group key={i} ref={ref} position={[x, 0.42, 0]}>
             {/* upper arm */}
-            <mesh position={[0, -0.16, 0]} castShadow material={limbMat.top}>
-              <capsuleGeometry args={[0.065, 0.2, 4, 8]} />
-            </mesh>
+            <mesh position={[0, -0.16, 0]} geometry={GEO.upperArm} material={limbMat.top} />
             {/* forearm pivots at elbow */}
             <group ref={fore} position={[0, -0.32, 0]}>
-              <mesh position={[0, -0.13, 0]} castShadow material={limbMat.skin}>
-                <capsuleGeometry args={[0.055, 0.16, 4, 8]} />
-              </mesh>
+              <mesh position={[0, -0.13, 0]} geometry={GEO.forearm} material={limbMat.skin} />
               {/* hand */}
-              <mesh position={[0, -0.26, 0]} material={limbMat.skin}>
-                <sphereGeometry args={[0.06, 8, 8]} />
-              </mesh>
+              <mesh position={[0, -0.26, 0]} geometry={GEO.hand} material={limbMat.skin} />
             </group>
           </group>
         ))}
@@ -200,37 +211,32 @@ export function Human({ appearance: a, motionRef, phaseOffset = 0 }: HumanProps)
         {/* head group (pivot at neck) */}
         <group ref={head} position={[0, 0.55, 0]}>
           {/* neck */}
-          <mesh position={[0, 0.04, 0]} material={limbMat.skin}>
-            <cylinderGeometry args={[0.06, 0.07, 0.1, 8]} />
-          </mesh>
+          <mesh position={[0, 0.04, 0]} geometry={GEO.neck} material={limbMat.skin} />
           {/* head — slightly oval */}
-          <mesh position={[0, 0.21, 0]} castShadow material={limbMat.skin} scale={[0.85, 1, 0.9]}>
-            <sphereGeometry args={[0.15, 14, 14]} />
-          </mesh>
+          <mesh
+            position={[0, 0.21, 0]}
+            castShadow
+            geometry={GEO.head}
+            material={limbMat.skin}
+            scale={[0.85, 1, 0.9]}
+          />
           {/* ears */}
           {[-0.125, 0.125].map((ex) => (
-            <mesh key={ex} position={[ex, 0.2, 0]} material={limbMat.skin}>
-              <sphereGeometry args={[0.035, 6, 6]} />
-            </mesh>
+            <mesh key={ex} position={[ex, 0.2, 0]} geometry={GEO.ear} material={limbMat.skin} />
           ))}
           {/* nose */}
-          <mesh position={[0, 0.18, 0.13]} material={limbMat.skin}>
-            <coneGeometry args={[0.025, 0.06, 6]} />
-          </mesh>
+          <mesh position={[0, 0.18, 0.13]} geometry={GEO.nose} material={limbMat.skin} />
           {/* hair */}
           {a.hairStyle !== 'bald' && (
             <mesh
               position={[0, a.hairStyle === 'long' ? 0.24 : 0.28, -0.015]}
+              geometry={GEO.hair}
               material={limbMat.hair}
               scale={a.hairStyle === 'long' ? [0.92, 1.05, 0.98] : [0.88, 0.62, 0.92]}
-            >
-              <sphereGeometry args={[0.155, 12, 12]} />
-            </mesh>
+            />
           )}
           {a.hairStyle === 'long' && (
-            <mesh position={[0, 0.08, -0.1]} material={limbMat.hair}>
-              <cylinderGeometry args={[0.09, 0.11, 0.24, 8]} />
-            </mesh>
+            <mesh position={[0, 0.08, -0.1]} geometry={GEO.ponytail} material={limbMat.hair} />
           )}
         </group>
       </group>

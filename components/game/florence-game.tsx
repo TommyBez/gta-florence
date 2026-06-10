@@ -38,7 +38,7 @@ export function FlorenceGame() {
   return (
     <div className="relative h-screen w-full bg-[#87a8c9]">
       {!started && <StartScreen onStart={() => setStarted(true)} />}
-      <Canvas shadows camera={{ position: [0, 10, 190], fov: 60 }}>
+      <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10, 190], fov: 60 }}>
         <Suspense fallback={null}>
           <Sky sunPosition={[60, 18, -100]} turbidity={8} rayleigh={2.4} mieCoefficient={0.02} />
           <Environment preset="sunset" background={false} />
@@ -48,7 +48,7 @@ export function FlorenceGame() {
             intensity={2.2}
             color="#ffd9a8"
             castShadow
-            shadow-mapSize={[2048, 2048]}
+            shadow-mapSize={[1024, 1024]}
             shadow-camera-left={-140}
             shadow-camera-right={140}
             shadow-camera-top={140}
