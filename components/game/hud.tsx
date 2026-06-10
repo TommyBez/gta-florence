@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Star } from 'lucide-react'
 import {
   BUILDINGS,
@@ -9,7 +9,7 @@ import {
   WORLD_HALF,
 } from '@/lib/city-layout'
 import { gameRefs } from '@/lib/game-refs'
-import { getCurrentMission, useGameStore } from '@/lib/game-store'
+import { MISSIONS, getCurrentMission, useGameStore } from '@/lib/game-store'
 
 const MAP_SIZE = 144
 
@@ -97,6 +97,34 @@ function WantedStars() {
   )
 }
 
+function MissionCompleteToast() {
+  const missionIndex = useGameStore((s) => s.missionIndex)
+  const [reward, setReward] = useState<number | null>(null)
+  const prev = useRef(missionIndex)
+
+  useEffect(() => {
+    if (missionIndex > prev.current) {
+      const justDone = MISSIONS[(missionIndex - 1) % MISSIONS.length]
+      setReward(justDone.reward)
+      const t = setTimeout(() => setReward(null), 2600)
+      prev.current = missionIndex
+      return () => clearTimeout(t)
+    }
+    prev.current = missionIndex
+  }, [missionIndex])
+
+  if (reward === null) return null
+
+  return (
+    <div className="absolute left-1/2 top-24 -translate-x-1/2 animate-in fade-in slide-in-from-top-4">
+      <div className="rounded-xl border border-yellow-400/50 bg-black/85 px-6 py-3 text-center shadow-2xl">
+        <p className="text-xs uppercase tracking-[0.2em] text-yellow-400">Missione Completata</p>
+        <p className="mt-1 text-2xl font-black text-green-400">{`+$${reward.toLocaleString()}`}</p>
+      </div>
+    </div>
+  )
+}
+
 export function Hud() {
   const money = useGameStore((s) => s.money)
   const missionIndex = useGameStore((s) => s.missionIndex)
@@ -109,6 +137,8 @@ export function Hud() {
       <div className="absolute left-4 top-4 flex flex-col gap-2">
         <Minimap />
       </div>
+
+      <MissionCompleteToast />
 
       {/* top right: money + wanted */}
       <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
