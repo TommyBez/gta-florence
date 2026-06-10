@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Environment, Sky, SoftShadows } from '@react-three/drei'
+import { Environment, Sky } from '@react-three/drei'
 import { City } from './city'
 import { Player } from './player'
 import { Pedestrians, Traffic, Police } from './npcs'
@@ -40,7 +40,6 @@ export function FlorenceGame() {
       {!started && <StartScreen onStart={() => setStarted(true)} />}
       <Canvas shadows camera={{ position: [0, 10, 190], fov: 60 }}>
         <Suspense fallback={null}>
-          <SoftShadows size={18} samples={12} focus={0.6} />
           <Sky sunPosition={[60, 18, -100]} turbidity={8} rayleigh={2.4} mieCoefficient={0.02} />
           <Environment preset="sunset" background={false} />
           <hemisphereLight args={['#ffd9b0', '#5c5648', 0.45]} />

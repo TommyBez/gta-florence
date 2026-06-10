@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { collidesWithWorld } from '@/lib/city-layout'
 import { gameRefs } from '@/lib/game-refs'
 import { useGameStore } from '@/lib/game-store'
+import { Human, randomAppearance, type HumanAppearance, type MotionRef } from './human'
 
 interface Ped {
   x: number
@@ -14,11 +15,14 @@ interface Ped {
   knocked: boolean
   knockedAt: number
   cooldown: number
+  walkSpeed: number
+  paused: boolean
+  pauseUntil: number
+  appearance: HumanAppearance
+  motion: MotionRef
 }
 
-const PED_COLORS = ['#7a9e7e', '#8c6f5a', '#5a7a8c', '#a07ca0', '#c2a05a']
-
-function spawnPed(seedX: number, seedZ: number): Ped {
+function spawnPed(seedX: number, seedZ: number, seed: number): Ped {
   let x = seedX
   let z = seedZ
   // nudge out of collisions
@@ -26,7 +30,19 @@ function spawnPed(seedX: number, seedZ: number): Ped {
     x += 3
     z += 2
   }
-  return { x, z, heading: Math.random() * Math.PI * 2, knocked: false, knockedAt: 0, cooldown: 0 }
+  return {
+    x,
+    z,
+    heading: Math.random() * Math.PI * 2,
+    knocked: false,
+    knockedAt: 0,
+    cooldown: 0,
+    walkSpeed: 1.4 + Math.random() * 1.2,
+    paused: false,
+    pauseUntil: 0,
+    appearance: randomAppearance(seed),
+    motion: { speed: 0 },
+  }
 }
 
 export function Pedestrians() {
@@ -38,7 +54,7 @@ export function Pedestrians() {
       [-40, 130], [-120, 160], [100, 140], [160, 120], [60, 170],
       [-160, -20], [180, -40], [-20, 30], [140, -160], [-80, 100],
     ]
-    for (const [x, z] of spots) list.push(spawnPed(x, z))
+    for (let i = 0; i < spots.length; i++) list.push(spawnPed(spots[i][0], spots[i][1], i + 1))
     return list
   }, [])
 
@@ -54,18 +70,50 @@ export function Pedestrians() {
       p.cooldown = Math.max(0, p.cooldown - delta)
 
       if (p.knocked) {
+        p.motion.speed = 0
         // recover after 6 seconds
         if (t - p.knockedAt > 6) p.knocked = false
       } else {
-        // wander
-        if (Math.random() < 0.01) p.heading += (Math.random() - 0.5) * 1.5
-        const nx = p.x + Math.sin(p.heading) * 2 * delta
-        const nz = p.z + Math.cos(p.heading) * 2 * delta
-        if (collidesWithWorld(nx, nz, 0.6)) p.heading += Math.PI / 2
-        else {
-          p.x = nx
-          p.z = nz
+        // occasionally stop and look around like a tourist
+        if (!p.paused && Math.random() < 0.002) {
+          p.paused = true
+          p.pauseUntil = t + 1.5 + Math.random() * 3
         }
+        if (p.paused && t > p.pauseUntil) {
+          p.paused = false
+          p.heading += (Math.random() - 0.5) * 2
+        }
+
+        if (p.paused) {
+          p.motion.speed = 0
+          // slow idle turn while looking around
+          p.heading += Math.sin(t * 0.7 + i) * 0.15 * delta
+        } else {
+          // wander with gentle drift instead of sharp turns
+          if (Math.random() < 0.015) p.heading += (Math.random() - 0.5) * 0.9
+          const nx = p.x + Math.sin(p.heading) * p.walkSpeed * delta
+          const nz = p.z + Math.cos(p.heading) * p.walkSpeed * delta
+          if (collidesWithWorld(nx, nz, 0.6)) p.heading += Math.PI / 2
+          else {
+            p.x = nx
+            p.z = nz
+          }
+          p.motion.speed = p.walkSpeed
+
+          // flee if the player's car is barreling toward them
+          const distToCar = Math.hypot(gameRefs.playerX - p.x, gameRefs.playerZ - p.z)
+          if (gameRefs.inCar && Math.abs(gameRefs.speed) > 15 && distToCar < 12) {
+            p.heading = Math.atan2(p.x - gameRefs.playerX, p.z - gameRefs.playerZ)
+            p.motion.speed = 4.5
+            const fx = p.x + Math.sin(p.heading) * 4.5 * delta
+            const fz = p.z + Math.cos(p.heading) * 4.5 * delta
+            if (!collidesWithWorld(fx, fz, 0.6)) {
+              p.x = fx
+              p.z = fz
+            }
+          }
+        }
+
         // hit by player?
         const dist = Math.hypot(gameRefs.playerX - p.x, gameRefs.playerZ - p.z)
         if (dist < 2.2 && gameRefs.inCar && Math.abs(gameRefs.speed) > 8 && p.cooldown === 0) {

@@ -503,13 +503,16 @@ function Streets() {
 
 function StreetLamps() {
   const lamps = useMemo(() => {
+    const inRiver = (z: number) => z > RIVER_Z_MIN - 2 && z < RIVER_Z_MAX + 2
     const list: [number, number][] = []
     for (let i = -4; i <= 4; i++) {
-      for (let p = -180; p <= 180; p += 40) {
-        const x = i * 40 + 6.5
-        const z = p + 20
-        if (!(z > RIVER_Z_MIN - 2 && z < RIVER_Z_MAX + 2)) list.push([x, z])
-        if (!(x > RIVER_Z_MIN - 2 && x < RIVER_Z_MAX + 2)) list.push([z, x])
+      const c = i * 40 + 6.5 // sidewalk side of each road
+      // midblock positions, halfway between intersections
+      for (let m = -140; m <= 180; m += 40) {
+        // lamp along a vertical road (x = const, z varies)
+        if (!inRiver(m)) list.push([c, m])
+        // lamp along a horizontal road (z = const, x varies)
+        if (!inRiver(c)) list.push([m, c])
       }
     }
     return list
