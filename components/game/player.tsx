@@ -33,6 +33,7 @@ const CAR_ACCEL = 22
 const CAR_BRAKE = 50
 const CAR_FRICTION = 10
 const WALK_SPEED = 7
+const RUN_SPEED = 13
 
 export function Player() {
   const keys = useKeys()
@@ -122,9 +123,12 @@ export function Player() {
       st.wheelSpin += st.speed * delta * 2
     } else {
       // on foot
+      const running = !!(k['ShiftLeft'] || k['ShiftRight'])
+      const moveSpeed = running ? RUN_SPEED : WALK_SPEED
+      // run faster when going forward, jog when backing up
       if (turn !== 0) st.footHeading += turn * 2.6 * delta
       if (forward !== 0) {
-        const speed = WALK_SPEED * forward
+        const speed = moveSpeed * forward
         const nx = st.footX + Math.sin(st.footHeading) * speed * delta
         const nz = st.footZ + Math.cos(st.footHeading) * speed * delta
         if (!collidesWithWorld(nx, nz, 0.6)) {
@@ -152,9 +156,10 @@ export function Player() {
     gameRefs.playerX = px
     gameRefs.playerZ = pz
     gameRefs.heading = ph
-    gameRefs.speed = inCar ? st.speed : forward !== 0 ? WALK_SPEED : 0
+    const onFootSpeed = forward !== 0 ? (k['ShiftLeft'] || k['ShiftRight'] ? RUN_SPEED : WALK_SPEED) : 0
+    gameRefs.speed = inCar ? st.speed : onFootSpeed
     gameRefs.inCar = inCar
-    playerMotion.current.speed = inCar ? 0 : forward !== 0 ? WALK_SPEED : 0
+    playerMotion.current.speed = inCar ? 0 : onFootSpeed
 
     // chase camera
     const camDist = inCar ? 16 : 9
