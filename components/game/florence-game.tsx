@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Sky } from '@react-three/drei'
+import { Environment, Sky, SoftShadows } from '@react-three/drei'
 import { City } from './city'
 import { Player } from './player'
 import { Pedestrians, Traffic, Police } from './npcs'
@@ -40,20 +40,24 @@ export function FlorenceGame() {
       {!started && <StartScreen onStart={() => setStarted(true)} />}
       <Canvas shadows camera={{ position: [0, 10, 190], fov: 60 }}>
         <Suspense fallback={null}>
-          <Sky sunPosition={[80, 40, -100]} turbidity={6} rayleigh={1.2} />
-          <ambientLight intensity={0.55} />
+          <SoftShadows size={18} samples={12} focus={0.6} />
+          <Sky sunPosition={[60, 18, -100]} turbidity={8} rayleigh={2.4} mieCoefficient={0.02} />
+          <Environment preset="sunset" background={false} />
+          <hemisphereLight args={['#ffd9b0', '#5c5648', 0.45]} />
           <directionalLight
-            position={[80, 100, -60]}
-            intensity={1.6}
+            position={[60, 55, -80]}
+            intensity={2.2}
+            color="#ffd9a8"
             castShadow
             shadow-mapSize={[2048, 2048]}
-            shadow-camera-left={-120}
-            shadow-camera-right={120}
-            shadow-camera-top={120}
-            shadow-camera-bottom={-120}
+            shadow-camera-left={-140}
+            shadow-camera-right={140}
+            shadow-camera-top={140}
+            shadow-camera-bottom={-140}
             shadow-camera-far={400}
+            shadow-bias={-0.0003}
           />
-          <fog attach="fog" args={['#c9d6e3', 150, 480]} />
+          <fog attach="fog" args={['#dcb98f', 130, 460]} />
           <City />
           <Player />
           <Pedestrians />
