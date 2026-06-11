@@ -27,6 +27,9 @@ interface GameState {
   clearWanted: () => void
   completeMission: () => void
   setBusted: (b: boolean) => void
+  /** Incremented each time a ped is punched — triggers NPC reaction */
+  punchTick: number
+  triggerPunch: () => void
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -35,6 +38,7 @@ export const useGameStore = create<GameState>((set) => ({
   missionIndex: 0,
   busted: false,
   startedAt: Date.now(),
+  punchTick: 0,
   addMoney: (n) => set((s) => ({ money: s.money + n })),
   addWanted: () => set((s) => ({ wanted: Math.min(5, s.wanted + 1) })),
   clearWanted: () => set({ wanted: 0 }),
@@ -44,6 +48,7 @@ export const useGameStore = create<GameState>((set) => ({
       return { money: s.money + mission.reward, missionIndex: s.missionIndex + 1 }
     }),
   setBusted: (b) => set({ busted: b }),
+  triggerPunch: () => set((s) => ({ punchTick: s.punchTick + 1 })),
 }))
 
 export function getCurrentMission(missionIndex: number): MissionDef {

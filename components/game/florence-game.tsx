@@ -26,7 +26,11 @@ function StartScreen({ onStart }: { onStart: () => void }) {
         >
           Start
         </button>
-        <p className="mt-4 text-xs text-white/50">WASD or arrows to drive · F to enter/exit your car</p>
+        <div className="mt-4 text-xs text-white/50 space-y-1">
+          <p>WASD or arrows to drive · F to enter/exit your car</p>
+          <p>Space to drift · Shift to sprint on foot</p>
+          <p>Click on pedestrians to punch (on foot)</p>
+        </div>
       </div>
     </div>
   )

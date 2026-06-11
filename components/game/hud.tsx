@@ -166,10 +166,16 @@ export function Hud() {
           <span className="font-bold text-white">WASD / Arrows</span> — drive & run
         </p>
         <p>
+          <span className="font-bold text-white">Space</span> — drift / handbrake
+        </p>
+        <p>
           <span className="font-bold text-white">Shift</span> — sprint on foot
         </p>
         <p>
           <span className="font-bold text-white">F</span> — enter / exit car
+        </p>
+        <p>
+          <span className="font-bold text-white">Click</span> — punch (on foot)
         </p>
         <p className="text-white/50">Hit pedestrians or cars and the Polizia will chase you...</p>
       </div>

@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { collidesWithWorld } from '@/lib/city-layout'
-import { gameRefs } from '@/lib/game-refs'
+import { gameRefs, type PedRef } from '@/lib/game-refs'
 import { useGameStore } from '@/lib/game-store'
 import { Human, randomAppearance, type HumanAppearance, type MotionRef } from './human'
 
@@ -59,15 +59,47 @@ export function Pedestrians() {
   }, [])
 
   const groupRefs = useRef<(THREE.Group | null)[]>([])
+  // Stable ref array so Player can read per-frame ped positions
+  const pedRefs = useRef<PedRef[]>([])
+  const prevPunchTick = useRef(0)
 
   useFrame((frameState, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
     const t = frameState.clock.elapsedTime
+
+    // ---- react to punch ----
+    const punchTick = useGameStore.getState().punchTick
+    if (punchTick !== prevPunchTick.current) {
+      prevPunchTick.current = punchTick
+      const targetIdx = gameRefs.punchTarget
+      if (targetIdx >= 0 && targetIdx < peds.length) {
+        const ped = peds[targetIdx]
+        if (!ped.knocked) {
+          ped.knocked = true
+          ped.knockedAt = t
+          ped.cooldown = 8
+          useGameStore.getState().addWanted()
+        }
+      }
+      gameRefs.punchTarget = -1
+    }
+
+    // ---- populate ped refs for Player punch detection ----
+    if (pedRefs.current.length !== peds.length) {
+      pedRefs.current = peds.map(() => ({ x: 0, z: 0, knocked: false }))
+    }
+    gameRefs.peds = pedRefs.current
+
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i]
       const g = groupRefs.current[i]
       if (!g) continue
       p.cooldown = Math.max(0, p.cooldown - delta)
+
+      // update shared ref
+      pedRefs.current[i].x = p.x
+      pedRefs.current[i].z = p.z
+      pedRefs.current[i].knocked = p.knocked
 
       if (p.knocked) {
         p.motion.speed = 0
@@ -114,7 +146,7 @@ export function Pedestrians() {
           }
         }
 
-        // hit by player?
+        // hit by player car?
         const dist = Math.hypot(gameRefs.playerX - p.x, gameRefs.playerZ - p.z)
         if (dist < 2.2 && gameRefs.inCar && Math.abs(gameRefs.speed) > 8 && p.cooldown === 0) {
           p.knocked = true
