@@ -39,9 +39,10 @@ export function Player() {
   const keys = useKeys()
   const carRef = useRef<THREE.Group>(null)
   const footRef = useRef<THREE.Group>(null)
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const [inCar, setInCar] = useState(true)
   const setBusted = useGameStore((s) => s.setBusted)
+  const triggerPunch = useGameStore((s) => s.triggerPunch)
   const playerMotion = useRef<MotionRef>({ speed: 0 })
   const playerLook = useRef(randomAppearance(42))
 
@@ -56,7 +57,20 @@ export function Player() {
     footHeading: Math.PI,
     fToggleReady: true,
     wheelSpin: 0,
+    driftAngle: 0,
   })
+
+  // ---- mouse-click punch (on foot) ----
+  useEffect(() => {
+    const canvas = gl.domElement
+    function onClick(e: MouseEvent) {
+      if (inCar) return
+      // Store click in screen coords — punch logic runs in useFrame below
+      gameRefs.punchRequested = true
+    }
+    canvas.addEventListener('click', onClick)
+    return () => canvas.removeEventListener('click', onClick)
+  }, [gl, inCar])
 
   // wanted level decay
   useEffect(() => {
@@ -90,6 +104,7 @@ export function Player() {
           }
           st.footHeading = st.carHeading
           st.speed = 0
+          st.driftAngle = 0
           setInCar(false)
         } else {
           const dist = Math.hypot(st.footX - st.carX, st.footZ - st.carZ)
@@ -101,7 +116,7 @@ export function Player() {
     }
 
     if (inCar) {
-      // car physics
+      // ---- car physics ----
       if (forward > 0) st.speed += CAR_ACCEL * delta
       else if (forward < 0) st.speed -= (st.speed > 0 ? CAR_BRAKE : CAR_ACCEL * 0.6) * delta
       else {
@@ -109,11 +124,29 @@ export function Player() {
         else st.speed = Math.min(0, st.speed + CAR_FRICTION * delta)
       }
       st.speed = THREE.MathUtils.clamp(st.speed, -12, CAR_MAX_SPEED)
-      const steerStrength = THREE.MathUtils.clamp(Math.abs(st.speed) / 10, 0, 1.6)
-      st.carHeading += turn * steerStrength * 1.6 * delta * Math.sign(st.speed || 1)
 
-      const nx = st.carX + Math.sin(st.carHeading) * st.speed * delta
-      const nz = st.carZ + Math.cos(st.carHeading) * st.speed * delta
+      const steerStrength = THREE.MathUtils.clamp(Math.abs(st.speed) / 10, 0, 1.6)
+      const drifting = !!(k['Space']) && Math.abs(st.speed) > 6
+
+      if (drifting) {
+        // Drift: heading turns faster, movement direction lags behind
+        const driftSteer = steerStrength * 2.2
+        st.carHeading += turn * driftSteer * delta * Math.sign(st.speed || 1)
+        // Drift angle grows with steering input
+        const targetDrift = -turn * 0.65 * Math.sign(st.speed || 1)
+        st.driftAngle += (targetDrift - st.driftAngle) * 4.0 * delta
+        st.driftAngle = THREE.MathUtils.clamp(st.driftAngle, -0.9, 0.9)
+        // Extra friction while drifting
+        st.speed -= Math.abs(st.speed) * 1.8 * delta
+      } else {
+        st.carHeading += turn * steerStrength * 1.6 * delta * Math.sign(st.speed || 1)
+        // Drift recovers quickly when not holding space
+        st.driftAngle *= Math.pow(0.0001, delta)
+      }
+
+      const moveHeading = st.carHeading + st.driftAngle
+      const nx = st.carX + Math.sin(moveHeading) * st.speed * delta
+      const nz = st.carZ + Math.cos(moveHeading) * st.speed * delta
       if (collidesWithWorld(nx, nz, 1.6)) {
         st.speed *= -0.3 // bounce back a bit
       } else {
@@ -122,10 +155,9 @@ export function Player() {
       }
       st.wheelSpin += st.speed * delta * 2
     } else {
-      // on foot
+      // ---- on foot ----
       const running = !!(k['ShiftLeft'] || k['ShiftRight'])
       const moveSpeed = running ? RUN_SPEED : WALK_SPEED
-      // run faster when going forward, jog when backing up
       if (turn !== 0) st.footHeading += turn * 2.6 * delta
       if (forward !== 0) {
         const speed = moveSpeed * forward
@@ -134,6 +166,35 @@ export function Player() {
         if (!collidesWithWorld(nx, nz, 0.6)) {
           st.footX = nx
           st.footZ = nz
+        }
+      }
+
+      // ---- punch on click ----
+      if (gameRefs.punchRequested) {
+        gameRefs.punchRequested = false
+        let closestDist = 3.5 // max punch range
+        let closestIdx = -1
+        for (let i = 0; i < gameRefs.peds.length; i++) {
+          const ped = gameRefs.peds[i]
+          if (ped.knocked) continue
+          const d = Math.hypot(st.footX - ped.x, st.footZ - ped.z)
+          if (d < closestDist) {
+            // also check that ped is roughly in front of the player
+            const dx = ped.x - st.footX
+            const dz = ped.z - st.footZ
+            const dot = Math.sin(st.footHeading) * dx + Math.cos(st.footHeading) * dz
+            if (dot > 0) {
+              closestDist = d
+              closestIdx = i
+            }
+          }
+        }
+        if (closestIdx >= 0) {
+          gameRefs.punchTarget = closestIdx
+          triggerPunch()
+          // small lunge forward
+          st.footX += Math.sin(st.footHeading) * 1.2
+          st.footZ += Math.cos(st.footHeading) * 1.2
         }
       }
     }
